@@ -110,6 +110,758 @@
           }
         }
       }
+    },
+    "/api/Frota/Abastecimento/GetByFiltro": {
+      "get": {
+        "tags": [
+          "Abastecimentos"
+        ],
+        "summary": "Consulta paginada de abastecimentos (com placa, motorista, posto e rota).",
+        "description": "Retorna os abastecimentos lançados, um registro por abastecimento: data e hora, placa, motorista, litros, valores, km do hodômetro, posto, combustível e, se estiver ligado a uma rota, o id da rota.<br/><br/><b>Regras de uso (travas de performance):</b><ul><li>É <b>obrigatório</b> informar ao menos um período: <code>Data</code>, <code>DataAlteracao</code> ou <code>DataCriacao</code>.</li><li>Cada período informado precisa ter <b>início e fim</b> (<code>.Start</code> e <code>.End</code>), com início menor ou igual ao fim.</li><li>Cada período pode ter no <b>máximo 30 dias</b>.</li><li>No <b>máximo 100 registros por página</b> (<code>Pagination.PageSize</code>). Acima disso a consulta é recusada (400).</li><li>Os períodos podem ser combinados; o registro precisa atender a todos eles.</li><li>Só voltam registros ativos: registros excluídos não aparecem.</li><li>A ordem é estável (data mais recente primeiro e, em empate, pelo id), então dá para percorrer as páginas sem repetir nem perder registros.</li></ul><b>Datas:</b> sem fuso horário, no horário de Brasília. Formato <code>AAAA-MM-DD</code> ou <code>AAAA-MM-DDTHH:mm:ss</code>.<br/><br/><b>Sincronização incremental (recomendado):</b> para buscar só o que mudou desde a última consulta, use <code>DataAlteracao.Start</code> = data/hora da última execução (com alguns minutos de folga) e <code>DataAlteracao.End</code> = agora. Percorra as páginas até <code>metadata.hasNextPage = false</code>.<br/><br/><b>Exemplos de chamada:</b><ul><li>Abastecimentos de novembro: <code>?Data.Start=2026-11-01&Data.End=2026-11-30&Pagination.PageSize=100</code></li><li>O que mudou na última hora: <code>?DataAlteracao.Start=2026-12-01T07:00:00&DataAlteracao.End=2026-12-01T08:00:00</code></li><li>Por placa e combustível: <code>?Data.Start=2026-11-01&Data.End=2026-11-30&VeiculoPlaca=ABC1D23&TiposCombustivel=5&TiposCombustivel=6</code></li></ul>",
+        "operationId": "ConsultarAbastecimentos",
+        "parameters": [
+          {
+            "name": "Data.Start",
+            "in": "query",
+            "required": false,
+            "description": "Início do período por <b>data</b> (data e hora do abastecimento). Compara só o dia. Precisa de <code>Data.End</code>.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-11-01"
+          },
+          {
+            "name": "Data.End",
+            "in": "query",
+            "required": false,
+            "description": "Fim do período por <b>data</b> (dia incluído). No máximo 30 dias depois de <code>Data.Start</code>.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-11-30"
+          },
+          {
+            "name": "DataAlteracao.Start",
+            "in": "query",
+            "required": false,
+            "description": "Início do período pela <b>data/hora da última alteração</b> do registro. Use para sincronização incremental. Precisa de <code>DataAlteracao.End</code>.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-12-01T07:00:00"
+          },
+          {
+            "name": "DataAlteracao.End",
+            "in": "query",
+            "required": false,
+            "description": "Fim do período pela data/hora da última alteração. No máximo 30 dias depois do início.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-12-01T08:00:00"
+          },
+          {
+            "name": "DataCriacao.Start",
+            "in": "query",
+            "required": false,
+            "description": "Início do período pela <b>data/hora de criação</b> do registro. Precisa de <code>DataCriacao.End</code>.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-12-01T00:00:00"
+          },
+          {
+            "name": "DataCriacao.End",
+            "in": "query",
+            "required": false,
+            "description": "Fim do período pela data/hora de criação. No máximo 30 dias depois do início.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-12-01T23:59:59"
+          },
+          {
+            "name": "VeiculoPlaca",
+            "in": "query",
+            "required": false,
+            "description": "Placa do veículo (exata). Placa que não existe na empresa devolve a lista vazia.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "ABC1D23"
+          },
+          {
+            "name": "VeiculoIds",
+            "in": "query",
+            "required": false,
+            "description": "Ids dos veículos (veja <code>/api/v2/veiculos</code>). Para mais de um valor, repita o parâmetro: <code>VeiculoIds=1&VeiculoIds=2</code>.",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            },
+            "example": [
+              184
+            ]
+          },
+          {
+            "name": "MotoristaIds",
+            "in": "query",
+            "required": false,
+            "description": "Ids dos motoristas (usuário que registrou o abastecimento; campo <code>motoristaId</code> da resposta). Para mais de um valor, repita o parâmetro: <code>MotoristaIds=1&MotoristaIds=2</code>.",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            },
+            "example": [
+              1398
+            ]
+          },
+          {
+            "name": "RotaIds",
+            "in": "query",
+            "required": false,
+            "description": "Ids das rotas ligadas ao abastecimento. Para mais de um valor, repita o parâmetro: <code>RotaIds=1&RotaIds=2</code>.",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            },
+            "example": [
+              552310
+            ]
+          },
+          {
+            "name": "TiposCombustivel",
+            "in": "query",
+            "required": false,
+            "description": "Tipos de combustível. Valores: <code>0</code> = GasolinaComum, <code>1</code> = GasolinaAditivada, <code>2</code> = GasolinaPremium, <code>3</code> = Etanol, <code>4</code> = GNV, <code>5</code> = DieselS10, <code>6</code> = DieselS500, <code>7</code> = Biodiesel, <code>8</code> = Hidrogenio, <code>9</code> = OVIN, <code>10</code> = Biometano, <code>11</code> = Arla, <code>12</code> = Eletrico. Para mais de um valor, repita o parâmetro: <code>TiposCombustivel=5&TiposCombustivel=6</code>.",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TipoCombustivel"
+              }
+            },
+            "example": [
+              5,
+              6
+            ]
+          },
+          {
+            "name": "Pagination.CurrentPage",
+            "in": "query",
+            "required": false,
+            "description": "Página desejada, começando em 1. Padrão: 1.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "default": 1
+            },
+            "example": 1
+          },
+          {
+            "name": "Pagination.PageSize",
+            "in": "query",
+            "required": false,
+            "description": "Registros por página. Padrão: 50. <b>Máximo: 100</b>.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "example": 100
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de abastecimentos. <code>metadata</code> traz o total de registros e de páginas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AbastecimentoConsultaResponse"
+                },
+                "examples": {
+                  "ComRegistros": {
+                    "summary": "Página com registros",
+                    "value": {
+                      "data": [
+                        {
+                          "id": "01a1e3dd-7b02-74fc-8dd4-a832c988123c",
+                          "data": "2026-11-16T07:17:35",
+                          "veiculoId": 184,
+                          "placa": "ABC1D23",
+                          "motoristaId": 1398,
+                          "motoristaNome": "João da Silva",
+                          "litros": 85.5,
+                          "valorPorLitro": 6.19,
+                          "valorTotal": 529.25,
+                          "kmHodometro": 98210,
+                          "kmPercorrido": 640,
+                          "postoId": 3021,
+                          "postoDescricao": "Posto Rodovia BR-101 km 40",
+                          "tipoCombustivel": 5,
+                          "rotaId": 552310,
+                          "observacao": "Abastecimento completo",
+                          "dataCriacao": "2026-11-16T07:18:25.414844",
+                          "dataAlteracao": "2026-11-16T07:34:20.317939"
+                        }
+                      ],
+                      "metadata": {
+                        "currentPage": 1,
+                        "pageSize": 100,
+                        "totalCount": 230,
+                        "totalPages": 3,
+                        "hasPreviousPage": false,
+                        "hasNextPage": true
+                      },
+                      "success": true,
+                      "message": "Sucesso.",
+                      "code": null
+                    }
+                  },
+                  "SemRegistros": {
+                    "summary": "Nenhum abastecimento no período",
+                    "value": {
+                      "data": [],
+                      "metadata": {
+                        "currentPage": 1,
+                        "pageSize": 100,
+                        "totalCount": 0,
+                        "totalPages": 0,
+                        "hasPreviousPage": false,
+                        "hasNextPage": false
+                      },
+                      "success": true,
+                      "message": "Sucesso.",
+                      "code": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtro recusado. A mensagem diz qual regra não foi atendida. Mensagens possíveis:<ul><li>Informe ao menos um período (Data, DataAlteracao ou DataCriacao).</li><li>O período Data precisa ter início e fim.</li><li>O período Data não pode ter início maior que o fim.</li><li>O período DataAlteracao não pode ser maior que 30 dias.</li><li>O tamanho máximo da página é 100 registros.</li></ul>No lugar de <code>Data</code>, a mensagem traz o nome do período com problema (<code>Data</code>, <code>DataAlteracao</code> ou <code>DataCriacao</code>).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                },
+                "examples": {
+                  "SemPeriodo": {
+                    "summary": "Nenhum período informado",
+                    "value": {
+                      "success": false,
+                      "message": "Informe ao menos um período (Data, DataAlteracao ou DataCriacao).",
+                      "code": null
+                    }
+                  },
+                  "PeriodoIncompleto": {
+                    "summary": "Período sem início ou sem fim",
+                    "value": {
+                      "success": false,
+                      "message": "O período Data precisa ter início e fim.",
+                      "code": null
+                    }
+                  },
+                  "PeriodoInvertido": {
+                    "summary": "Início maior que o fim",
+                    "value": {
+                      "success": false,
+                      "message": "O período Data não pode ter início maior que o fim.",
+                      "code": null
+                    }
+                  },
+                  "PeriodoMaiorQue30Dias": {
+                    "summary": "Período maior que 30 dias",
+                    "value": {
+                      "success": false,
+                      "message": "O período DataAlteracao não pode ser maior que 30 dias.",
+                      "code": null
+                    }
+                  },
+                  "PaginaMaiorQue100": {
+                    "summary": "Página com mais de 100 registros",
+                    "value": {
+                      "success": false,
+                      "message": "O tamanho máximo da página é 100 registros.",
+                      "code": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido ou expirado. Faça o login novamente."
+          },
+          "403": {
+            "description": "O usuário não tem permissão para esta consulta."
+          }
+        }
+      }
+    },
+    "/api/Frota/Manutencao/GetByFiltro": {
+      "get": {
+        "tags": [
+          "Manutenções"
+        ],
+        "summary": "Consulta paginada de manutenções, já com as peças e serviços de cada uma.",
+        "description": "Retorna as manutenções dos veículos: data, placa, preventiva ou corretiva, descrição, ordem de serviço, valor, km do hodômetro, fornecedor e a lista de peças e serviços (<code>itens</code>), tudo na mesma chamada.<br/><br/>O filtro <code>Data</code> usa a data em que a manutenção foi realizada; quando ela ainda não tem data realizada, usa a data de cadastro.<br/><br/>Incluir, alterar ou remover uma peça/serviço também atualiza a <code>dataAlteracao</code> da manutenção, então a sincronização por <code>DataAlteracao</code> enxerga mudanças nos itens.<br/><br/><b>Regras de uso (travas de performance):</b><ul><li>É <b>obrigatório</b> informar ao menos um período: <code>Data</code>, <code>DataAlteracao</code> ou <code>DataCriacao</code>.</li><li>Cada período informado precisa ter <b>início e fim</b> (<code>.Start</code> e <code>.End</code>), com início menor ou igual ao fim.</li><li>Cada período pode ter no <b>máximo 30 dias</b>.</li><li>No <b>máximo 100 registros por página</b> (<code>Pagination.PageSize</code>). Acima disso a consulta é recusada (400).</li><li>Os períodos podem ser combinados; o registro precisa atender a todos eles.</li><li>Só voltam registros ativos: registros excluídos não aparecem.</li><li>A ordem é estável (data mais recente primeiro e, em empate, pelo id), então dá para percorrer as páginas sem repetir nem perder registros.</li></ul><b>Datas:</b> sem fuso horário, no horário de Brasília. Formato <code>AAAA-MM-DD</code> ou <code>AAAA-MM-DDTHH:mm:ss</code>.<br/><br/><b>Sincronização incremental (recomendado):</b> para buscar só o que mudou desde a última consulta, use <code>DataAlteracao.Start</code> = data/hora da última execução (com alguns minutos de folga) e <code>DataAlteracao.End</code> = agora. Percorra as páginas até <code>metadata.hasNextPage = false</code>.<br/><br/><b>Exemplos de chamada:</b><ul><li>Manutenções de novembro: <code>?Data.Start=2026-11-01&Data.End=2026-11-30&Pagination.PageSize=100</code></li><li>Só corretivas de um veículo: <code>?Data.Start=2026-11-01&Data.End=2026-11-30&VeiculoPlaca=ABC1D23&Tipos=2</code></li><li>O que mudou na última hora: <code>?DataAlteracao.Start=2026-12-01T07:00:00&DataAlteracao.End=2026-12-01T08:00:00</code></li></ul>",
+        "operationId": "ConsultarManutencoes",
+        "parameters": [
+          {
+            "name": "Data.Start",
+            "in": "query",
+            "required": false,
+            "description": "Início do período por <b>data</b> (data realizada da manutenção). Compara só o dia. Precisa de <code>Data.End</code>.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-11-01"
+          },
+          {
+            "name": "Data.End",
+            "in": "query",
+            "required": false,
+            "description": "Fim do período por <b>data</b> (dia incluído). No máximo 30 dias depois de <code>Data.Start</code>.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-11-30"
+          },
+          {
+            "name": "DataAlteracao.Start",
+            "in": "query",
+            "required": false,
+            "description": "Início do período pela <b>data/hora da última alteração</b> do registro. Use para sincronização incremental. Precisa de <code>DataAlteracao.End</code>.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-12-01T07:00:00"
+          },
+          {
+            "name": "DataAlteracao.End",
+            "in": "query",
+            "required": false,
+            "description": "Fim do período pela data/hora da última alteração. No máximo 30 dias depois do início.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-12-01T08:00:00"
+          },
+          {
+            "name": "DataCriacao.Start",
+            "in": "query",
+            "required": false,
+            "description": "Início do período pela <b>data/hora de criação</b> do registro. Precisa de <code>DataCriacao.End</code>.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-12-01T00:00:00"
+          },
+          {
+            "name": "DataCriacao.End",
+            "in": "query",
+            "required": false,
+            "description": "Fim do período pela data/hora de criação. No máximo 30 dias depois do início.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-12-01T23:59:59"
+          },
+          {
+            "name": "VeiculoPlaca",
+            "in": "query",
+            "required": false,
+            "description": "Placa do veículo (exata). Placa que não existe na empresa devolve a lista vazia.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "ABC1D23"
+          },
+          {
+            "name": "VeiculoIds",
+            "in": "query",
+            "required": false,
+            "description": "Ids dos veículos (veja <code>/api/v2/veiculos</code>). Para mais de um valor, repita o parâmetro: <code>VeiculoIds=1&VeiculoIds=2</code>.",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            },
+            "example": [
+              184
+            ]
+          },
+          {
+            "name": "Tipos",
+            "in": "query",
+            "required": false,
+            "description": "Tipos de manutenção. Valores: <code>1</code> = Preventiva, <code>2</code> = Corretiva. Para mais de um valor, repita o parâmetro: <code>Tipos=1&Tipos=2</code>.",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TipoManutencao"
+              }
+            },
+            "example": [
+              1,
+              2
+            ]
+          },
+          {
+            "name": "FornecedorIds",
+            "in": "query",
+            "required": false,
+            "description": "Ids dos fornecedores (campo <code>fornecedorId</code> da resposta). Para mais de um valor, repita o parâmetro: <code>FornecedorIds=1&FornecedorIds=2</code>.",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            },
+            "example": [
+              3155
+            ]
+          },
+          {
+            "name": "Pagination.CurrentPage",
+            "in": "query",
+            "required": false,
+            "description": "Página desejada, começando em 1. Padrão: 1.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "default": 1
+            },
+            "example": 1
+          },
+          {
+            "name": "Pagination.PageSize",
+            "in": "query",
+            "required": false,
+            "description": "Registros por página. Padrão: 50. <b>Máximo: 100</b>.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "example": 100
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de manutenções com os itens (peças e serviços). <code>metadata</code> traz o total de registros e de páginas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManutencaoConsultaResponse"
+                },
+                "examples": {
+                  "ComRegistros": {
+                    "summary": "Página com registros",
+                    "value": {
+                      "data": [
+                        {
+                          "id": "01a212a4-4023-7f01-999d-1c1458fdba51",
+                          "dataRealizada": "2026-11-25T00:00:00",
+                          "veiculoId": 184,
+                          "placa": "ABC1D23",
+                          "tipo": 1,
+                          "descricao": "Revisão dos 100.000 km",
+                          "ordemDeServico": "OS-2026-0458",
+                          "valorTotal": 1230.4,
+                          "kmHodometro": 125430,
+                          "fornecedorId": 3155,
+                          "fornecedorDescricao": "Oficina Mecânica Central",
+                          "itens": [
+                            {
+                              "id": "01a212a5-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+                              "pecaServicoId": "01a1f001-aaaa-7bbb-8ccc-1d2e3f4a5b6c",
+                              "descricao": "Troca de óleo do motor",
+                              "valorPago": 320.9,
+                              "observacao": "Óleo 15W40",
+                              "kmPrevistaProxima": 135430,
+                              "dataPrevistaProxima": "2027-05-25T00:00:00"
+                            },
+                            {
+                              "id": "01a212a5-2b3c-7d4e-8f50-6b7c8d9e0f1a",
+                              "pecaServicoId": "01a1f002-bbbb-7ccc-8ddd-2e3f4a5b6c7d",
+                              "descricao": "Filtro de ar",
+                              "valorPago": 89.5,
+                              "observacao": null,
+                              "kmPrevistaProxima": null,
+                              "dataPrevistaProxima": null
+                            }
+                          ],
+                          "dataCriacao": "2026-11-25T09:18:03.966691",
+                          "dataAlteracao": "2026-11-26T14:02:11.120034"
+                        }
+                      ],
+                      "metadata": {
+                        "currentPage": 1,
+                        "pageSize": 100,
+                        "totalCount": 42,
+                        "totalPages": 1,
+                        "hasPreviousPage": false,
+                        "hasNextPage": false
+                      },
+                      "success": true,
+                      "message": "Sucesso.",
+                      "code": null
+                    }
+                  },
+                  "SemRegistros": {
+                    "summary": "Nenhuma manutenção no período",
+                    "value": {
+                      "data": [],
+                      "metadata": {
+                        "currentPage": 1,
+                        "pageSize": 100,
+                        "totalCount": 0,
+                        "totalPages": 0,
+                        "hasPreviousPage": false,
+                        "hasNextPage": false
+                      },
+                      "success": true,
+                      "message": "Sucesso.",
+                      "code": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtro recusado. A mensagem diz qual regra não foi atendida. Mensagens possíveis:<ul><li>Informe ao menos um período (Data, DataAlteracao ou DataCriacao).</li><li>O período Data precisa ter início e fim.</li><li>O período Data não pode ter início maior que o fim.</li><li>O período DataAlteracao não pode ser maior que 30 dias.</li><li>O tamanho máximo da página é 100 registros.</li></ul>No lugar de <code>Data</code>, a mensagem traz o nome do período com problema (<code>Data</code>, <code>DataAlteracao</code> ou <code>DataCriacao</code>).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                },
+                "examples": {
+                  "SemPeriodo": {
+                    "summary": "Nenhum período informado",
+                    "value": {
+                      "success": false,
+                      "message": "Informe ao menos um período (Data, DataAlteracao ou DataCriacao).",
+                      "code": null
+                    }
+                  },
+                  "PeriodoIncompleto": {
+                    "summary": "Período sem início ou sem fim",
+                    "value": {
+                      "success": false,
+                      "message": "O período Data precisa ter início e fim.",
+                      "code": null
+                    }
+                  },
+                  "PeriodoInvertido": {
+                    "summary": "Início maior que o fim",
+                    "value": {
+                      "success": false,
+                      "message": "O período Data não pode ter início maior que o fim.",
+                      "code": null
+                    }
+                  },
+                  "PeriodoMaiorQue30Dias": {
+                    "summary": "Período maior que 30 dias",
+                    "value": {
+                      "success": false,
+                      "message": "O período DataAlteracao não pode ser maior que 30 dias.",
+                      "code": null
+                    }
+                  },
+                  "PaginaMaiorQue100": {
+                    "summary": "Página com mais de 100 registros",
+                    "value": {
+                      "success": false,
+                      "message": "O tamanho máximo da página é 100 registros.",
+                      "code": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido ou expirado. Faça o login novamente."
+          },
+          "403": {
+            "description": "O usuário não tem permissão para esta consulta."
+          }
+        }
+      }
+    },
+    "/api/v2/veiculos": {
+      "get": {
+        "tags": [
+          "Veículos"
+        ],
+        "summary": "Lista paginada dos veículos da empresa (placa, tipo e capacidades).",
+        "description": "Use para montar o cadastro de veículos e relacionar o <code>veiculoId</code> e a <code>placa</code> dos abastecimentos e manutenções.<br/><br/>Esta lista não tem filtro de período e aceita até <b>500 registros por página</b>. Normalmente uma única chamada por dia é suficiente.<br/><br/><b>Exemplos de chamada:</b><ul><li>Todos os veículos: <code>?Pagination.PageSize=500</code></li><li>Só os ativos: <code>?ativo=true&Pagination.PageSize=500</code></li></ul>",
+        "operationId": "ListarVeiculos",
+        "parameters": [
+          {
+            "name": "ativo",
+            "in": "query",
+            "required": false,
+            "description": "<code>true</code> = só ativos; <code>false</code> = só inativos; sem o parâmetro = todos.",
+            "schema": {
+              "type": "boolean"
+            },
+            "example": true
+          },
+          {
+            "name": "Pagination.CurrentPage",
+            "in": "query",
+            "required": false,
+            "description": "Página desejada, começando em 1. Padrão: 1.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "default": 1
+            },
+            "example": 1
+          },
+          {
+            "name": "Pagination.PageSize",
+            "in": "query",
+            "required": false,
+            "description": "Registros por página. Padrão: 50. <b>Máximo: 500</b>.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            },
+            "example": 50
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de veículos. <code>metadata</code> traz o total de registros e de páginas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VeiculoConsultaResponse"
+                },
+                "examples": {
+                  "ComRegistros": {
+                    "summary": "Página com registros",
+                    "value": {
+                      "data": [
+                        {
+                          "id": 184,
+                          "placa": "ABC1D23",
+                          "ativo": true,
+                          "apelido": "Truck 01",
+                          "codigoExterno": "VEIC-001",
+                          "modelo": "Atego 1719",
+                          "marca": "Mercedes-Benz",
+                          "ano": "2022-01-01T00:00:00",
+                          "ultimoLicenciamento": "2026-03-10T00:00:00",
+                          "tipo": 4,
+                          "empresaId": 56,
+                          "tipoRoteirizacao": -1,
+                          "tipoRastreador": 2,
+                          "capacidadeDeCargaQuilos": 9500.0,
+                          "capacidadeDeCargaVolumes": 400.0,
+                          "capacidadeDeCargaCubagem": 45.0,
+                          "capacidadeDeCargaValorMaximo": 250000.0,
+                          "capacidadeDeCargaFreteMinimo": 0.0,
+                          "motoristaId": 1398,
+                          "localInicioId": 3001,
+                          "localFimId": 3001,
+                          "inicioRota": null,
+                          "categoriaOperacional": 0
+                        }
+                      ],
+                      "metadata": {
+                        "currentPage": 1,
+                        "pageSize": 500,
+                        "totalCount": 37,
+                        "totalPages": 1,
+                        "hasPreviousPage": false,
+                        "hasNextPage": false
+                      },
+                      "success": true,
+                      "message": "Sucesso.",
+                      "code": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                },
+                "example": {
+                  "success": false,
+                  "message": "Erro ao buscar veículos.",
+                  "code": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, inválido ou expirado. Faça o login novamente."
+          },
+          "403": {
+            "description": "O usuário não tem permissão para esta consulta."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -169,6 +921,703 @@
         "items": {
           "$ref": "#/components/schemas/RegistroQuilometragem"
         }
+      },
+      "TipoCombustivel": {
+        "type": "integer",
+        "format": "int32",
+        "description": "Tipo de combustível.<br/><code>0</code> = GasolinaComum<br/><code>1</code> = GasolinaAditivada<br/><code>2</code> = GasolinaPremium<br/><code>3</code> = Etanol<br/><code>4</code> = GNV<br/><code>5</code> = DieselS10<br/><code>6</code> = DieselS500<br/><code>7</code> = Biodiesel<br/><code>8</code> = Hidrogenio<br/><code>9</code> = OVIN<br/><code>10</code> = Biometano<br/><code>11</code> = Arla<br/><code>12</code> = Eletrico",
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "x-enum-varnames": [
+          "GasolinaComum",
+          "GasolinaAditivada",
+          "GasolinaPremium",
+          "Etanol",
+          "GNV",
+          "DieselS10",
+          "DieselS500",
+          "Biodiesel",
+          "Hidrogenio",
+          "OVIN",
+          "Biometano",
+          "Arla",
+          "Eletrico"
+        ]
+      },
+      "TipoManutencao": {
+        "type": "integer",
+        "format": "int32",
+        "description": "Tipo de manutenção.<br/><code>1</code> = Preventiva<br/><code>2</code> = Corretiva",
+        "enum": [
+          1,
+          2
+        ],
+        "x-enum-varnames": [
+          "Preventiva",
+          "Corretiva"
+        ]
+      },
+      "TipoVeiculo": {
+        "type": "integer",
+        "format": "int32",
+        "description": "Tipo do veículo.<br/><code>0</code> = Carro<br/><code>1</code> = Moto<br/><code>2</code> = Van<br/><code>3</code> = CaminhaoToco<br/><code>4</code> = CaminhaoTruck<br/><code>5</code> = Carreta<br/><code>6</code> = VUC<br/><code>7</code> = CaminhaoTresQuartos<br/><code>8</code> = Utilitario",
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "x-enum-varnames": [
+          "Carro",
+          "Moto",
+          "Van",
+          "CaminhaoToco",
+          "CaminhaoTruck",
+          "Carreta",
+          "VUC",
+          "CaminhaoTresQuartos",
+          "Utilitario"
+        ]
+      },
+      "TipoRoteirizacaoVeiculo": {
+        "type": "integer",
+        "format": "int32",
+        "description": "Como o veículo entra na roteirização.<br/><code>-1</code> = PadraoDaEmpresa<br/><code>0</code> = Desativado<br/><code>1</code> = LocaisFixos<br/><code>2</code> = LocaisDinamicos",
+        "enum": [
+          -1,
+          0,
+          1,
+          2
+        ],
+        "x-enum-varnames": [
+          "PadraoDaEmpresa",
+          "Desativado",
+          "LocaisFixos",
+          "LocaisDinamicos"
+        ]
+      },
+      "TipoRastreadorVeiculo": {
+        "type": "integer",
+        "format": "int32",
+        "description": "Origem do rastreamento do veículo.<br/><code>0</code> = PadraoDaEmpresa<br/><code>1</code> = Tecnoraster<br/><code>2</code> = Aplicativo<br/><code>3</code> = Orsegups<br/><code>4</code> = TecnorasterGetrak",
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "x-enum-varnames": [
+          "PadraoDaEmpresa",
+          "Tecnoraster",
+          "Aplicativo",
+          "Orsegups",
+          "TecnorasterGetrak"
+        ]
+      },
+      "CategoriaOperacional": {
+        "type": "integer",
+        "format": "int32",
+        "description": "Categoria operacional do veículo.<br/><code>0</code> = Padrao<br/><code>1</code> = Diferenciado",
+        "enum": [
+          0,
+          1
+        ],
+        "x-enum-varnames": [
+          "Padrao",
+          "Diferenciado"
+        ]
+      },
+      "PaginacaoMetadata": {
+        "type": "object",
+        "description": "Informações da paginação. Continue pedindo a próxima página enquanto <code>hasNextPage</code> for <code>true</code>.",
+        "properties": {
+          "currentPage": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Página atual (começa em 1).",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Registros por página.",
+            "example": 100
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Total de registros que atendem ao filtro.",
+            "example": 230
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Total de páginas.",
+            "example": 3
+          },
+          "hasPreviousPage": {
+            "type": "boolean",
+            "description": "Existe página anterior.",
+            "example": false
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Existe próxima página.",
+            "example": true
+          }
+        }
+      },
+      "RespostaErro": {
+        "type": "object",
+        "description": "Resposta de erro. <code>message</code> explica o motivo.",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "message": {
+            "type": "string",
+            "example": "Informe ao menos um período (Data, DataAlteracao ou DataCriacao)."
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          }
+        }
+      },
+      "Abastecimento": {
+        "type": "object",
+        "description": "Um abastecimento lançado.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador do abastecimento.",
+            "example": "01a1e3dd-7b02-74fc-8dd4-a832c988123c",
+            "format": "uuid"
+          },
+          "data": {
+            "type": "string",
+            "description": "Data e hora do abastecimento (horário de Brasília, sem fuso).",
+            "example": "2026-11-16T07:17:35",
+            "format": "date-time"
+          },
+          "veiculoId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Id do veículo.",
+            "example": 184
+          },
+          "placa": {
+            "type": "string",
+            "description": "Placa do veículo.",
+            "example": "ABC1D23",
+            "nullable": true
+          },
+          "motoristaId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Id do motorista (usuário que registrou o abastecimento no aplicativo ou no portal).",
+            "example": 1398
+          },
+          "motoristaNome": {
+            "type": "string",
+            "description": "Nome do motorista.",
+            "example": "João da Silva",
+            "nullable": true
+          },
+          "litros": {
+            "type": "number",
+            "format": "double",
+            "description": "Quantidade abastecida (litros; m³ para GNV; kWh para elétrico).",
+            "example": 85.5
+          },
+          "valorPorLitro": {
+            "type": "number",
+            "format": "double",
+            "description": "Valor por unidade (R$).",
+            "example": 6.19,
+            "nullable": true
+          },
+          "valorTotal": {
+            "type": "number",
+            "format": "double",
+            "description": "Valor total do abastecimento (R$).",
+            "example": 529.25,
+            "nullable": true
+          },
+          "kmHodometro": {
+            "type": "number",
+            "format": "double",
+            "description": "Km do hodômetro no momento do abastecimento.",
+            "example": 98210
+          },
+          "kmPercorrido": {
+            "type": "number",
+            "format": "double",
+            "description": "Km percorrido desde o abastecimento anterior do veículo (calculado pela Grafos; pode vir vazio logo após o lançamento).",
+            "example": 640,
+            "nullable": true
+          },
+          "postoId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Id do posto (local cadastrado na Grafos).",
+            "example": 3021,
+            "nullable": true
+          },
+          "postoDescricao": {
+            "type": "string",
+            "description": "Nome do posto.",
+            "example": "Posto Rodovia BR-101 km 40",
+            "nullable": true
+          },
+          "tipoCombustivel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TipoCombustivel"
+              }
+            ],
+            "description": "Combustível (veja o schema <code>TipoCombustivel</code>)."
+          },
+          "rotaId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Id da rota ligada ao abastecimento, quando houver.",
+            "example": 552310,
+            "nullable": true
+          },
+          "observacao": {
+            "type": "string",
+            "description": "Observação informada no lançamento.",
+            "example": "Abastecimento completo",
+            "nullable": true
+          },
+          "dataCriacao": {
+            "type": "string",
+            "description": "Data/hora em que o registro foi criado.",
+            "example": "2026-11-16T07:18:25.414844",
+            "format": "date-time"
+          },
+          "dataAlteracao": {
+            "type": "string",
+            "description": "Data/hora da última alteração do registro (igual à criação se nunca foi alterado).",
+            "example": "2026-11-16T07:34:20.317939",
+            "format": "date-time"
+          }
+        }
+      },
+      "ManutencaoItem": {
+        "type": "object",
+        "description": "Peça ou serviço lançado na manutenção.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador do item.",
+            "example": "01a212a5-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+            "format": "uuid"
+          },
+          "pecaServicoId": {
+            "type": "string",
+            "description": "Identificador da peça/serviço no cadastro.",
+            "example": "01a1f001-aaaa-7bbb-8ccc-1d2e3f4a5b6c",
+            "format": "uuid"
+          },
+          "descricao": {
+            "type": "string",
+            "description": "Descrição da peça ou serviço.",
+            "example": "Troca de óleo do motor",
+            "nullable": true
+          },
+          "valorPago": {
+            "type": "number",
+            "format": "double",
+            "description": "Valor pago pelo item (R$).",
+            "example": 320.9,
+            "nullable": true
+          },
+          "observacao": {
+            "type": "string",
+            "description": "Observação do item.",
+            "example": "Óleo 15W40",
+            "nullable": true
+          },
+          "kmPrevistaProxima": {
+            "type": "number",
+            "format": "double",
+            "description": "Km prevista para a próxima troca/serviço.",
+            "example": 135430,
+            "nullable": true
+          },
+          "dataPrevistaProxima": {
+            "type": "string",
+            "description": "Data prevista para a próxima troca/serviço.",
+            "example": "2027-05-25T00:00:00",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "Manutencao": {
+        "type": "object",
+        "description": "Uma manutenção do veículo, com as peças e serviços.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador da manutenção.",
+            "example": "01a212a4-4023-7f01-999d-1c1458fdba51",
+            "format": "uuid"
+          },
+          "dataRealizada": {
+            "type": "string",
+            "description": "Data em que a manutenção foi realizada.",
+            "example": "2026-11-25T00:00:00",
+            "format": "date-time",
+            "nullable": true
+          },
+          "veiculoId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Id do veículo.",
+            "example": 184
+          },
+          "placa": {
+            "type": "string",
+            "description": "Placa do veículo.",
+            "example": "ABC1D23",
+            "nullable": true
+          },
+          "tipo": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TipoManutencao"
+              }
+            ],
+            "description": "Preventiva ou corretiva (veja o schema <code>TipoManutencao</code>)."
+          },
+          "descricao": {
+            "type": "string",
+            "description": "Descrição da manutenção.",
+            "example": "Revisão dos 100.000 km",
+            "nullable": true
+          },
+          "ordemDeServico": {
+            "type": "string",
+            "description": "Número da ordem de serviço.",
+            "example": "OS-2026-0458",
+            "nullable": true
+          },
+          "valorTotal": {
+            "type": "number",
+            "format": "double",
+            "description": "Valor total pago (R$).",
+            "example": 1230.4,
+            "nullable": true
+          },
+          "kmHodometro": {
+            "type": "number",
+            "format": "double",
+            "description": "Km do hodômetro quando a manutenção foi feita.",
+            "example": 125430,
+            "nullable": true
+          },
+          "fornecedorId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Id do fornecedor/oficina (local cadastrado na Grafos).",
+            "example": 3155,
+            "nullable": true
+          },
+          "fornecedorDescricao": {
+            "type": "string",
+            "description": "Nome do fornecedor/oficina.",
+            "example": "Oficina Mecânica Central",
+            "nullable": true
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManutencaoItem"
+            },
+            "description": "Peças e serviços da manutenção (lista vazia quando não houver)."
+          },
+          "dataCriacao": {
+            "type": "string",
+            "description": "Data/hora em que o registro foi criado.",
+            "example": "2026-11-25T09:18:03.966691",
+            "format": "date-time"
+          },
+          "dataAlteracao": {
+            "type": "string",
+            "description": "Data/hora da última alteração da manutenção ou de qualquer item dela.",
+            "example": "2026-11-26T14:02:11.120034",
+            "format": "date-time"
+          }
+        }
+      },
+      "Veiculo": {
+        "type": "object",
+        "description": "Veículo da empresa.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Id do veículo.",
+            "example": 184
+          },
+          "placa": {
+            "type": "string",
+            "description": "Placa.",
+            "example": "ABC1D23"
+          },
+          "ativo": {
+            "type": "boolean",
+            "description": "Veículo ativo.",
+            "example": true
+          },
+          "apelido": {
+            "type": "string",
+            "description": "Apelido.",
+            "example": "Truck 01",
+            "nullable": true
+          },
+          "codigoExterno": {
+            "type": "string",
+            "description": "Código do veículo no sistema do cliente.",
+            "example": "VEIC-001",
+            "nullable": true
+          },
+          "modelo": {
+            "type": "string",
+            "description": "Modelo.",
+            "example": "Atego 1719",
+            "nullable": true
+          },
+          "marca": {
+            "type": "string",
+            "description": "Marca.",
+            "example": "Mercedes-Benz",
+            "nullable": true
+          },
+          "ano": {
+            "type": "string",
+            "description": "Ano do veículo (use só o ano).",
+            "example": "2022-01-01T00:00:00",
+            "format": "date-time"
+          },
+          "ultimoLicenciamento": {
+            "type": "string",
+            "description": "Data do último licenciamento.",
+            "example": "2026-03-10T00:00:00",
+            "format": "date-time",
+            "nullable": true
+          },
+          "tipo": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TipoVeiculo"
+              }
+            ],
+            "description": "Tipo do veículo (veja o schema <code>TipoVeiculo</code>)."
+          },
+          "empresaId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Id da empresa.",
+            "example": 56
+          },
+          "tipoRoteirizacao": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TipoRoteirizacaoVeiculo"
+              }
+            ],
+            "description": "Veja o schema <code>TipoRoteirizacaoVeiculo</code>."
+          },
+          "tipoRastreador": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TipoRastreadorVeiculo"
+              }
+            ],
+            "description": "Veja o schema <code>TipoRastreadorVeiculo</code>."
+          },
+          "capacidadeDeCargaQuilos": {
+            "type": "number",
+            "format": "double",
+            "description": "Capacidade de carga em quilos.",
+            "example": 9500.0
+          },
+          "capacidadeDeCargaVolumes": {
+            "type": "number",
+            "format": "double",
+            "description": "Capacidade de carga em volumes.",
+            "example": 400.0
+          },
+          "capacidadeDeCargaCubagem": {
+            "type": "number",
+            "format": "double",
+            "description": "Capacidade de carga em m³.",
+            "example": 45.0
+          },
+          "capacidadeDeCargaValorMaximo": {
+            "type": "number",
+            "format": "double",
+            "description": "Valor máximo de carga (R$).",
+            "example": 250000.0
+          },
+          "capacidadeDeCargaFreteMinimo": {
+            "type": "number",
+            "format": "double",
+            "description": "Frete mínimo (R$).",
+            "example": 0.0
+          },
+          "motoristaId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Motorista sugerido para o veículo.",
+            "example": 1398,
+            "nullable": true
+          },
+          "localInicioId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Local de início padrão das rotas.",
+            "example": 3001,
+            "nullable": true
+          },
+          "localFimId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Local de fim padrão das rotas.",
+            "example": 3001,
+            "nullable": true
+          },
+          "inicioRota": {
+            "type": "string",
+            "description": "Horário padrão de início da rota.",
+            "example": null,
+            "format": "date-time",
+            "nullable": true
+          },
+          "categoriaOperacional": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CategoriaOperacional"
+              }
+            ],
+            "description": "Veja o schema <code>CategoriaOperacional</code>."
+          }
+        }
+      },
+      "AbastecimentoConsultaResponse": {
+        "type": "object",
+        "description": "Página de abastecimentos.",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Abastecimento"
+            },
+            "description": "Registros da página."
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginacaoMetadata"
+          },
+          "success": {
+            "type": "boolean",
+            "description": "<code>true</code> quando a consulta foi aceita.",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Sucesso."
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          }
+        }
+      },
+      "ManutencaoConsultaResponse": {
+        "type": "object",
+        "description": "Página de manutenções.",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Manutencao"
+            },
+            "description": "Registros da página."
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginacaoMetadata"
+          },
+          "success": {
+            "type": "boolean",
+            "description": "<code>true</code> quando a consulta foi aceita.",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Sucesso."
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          }
+        }
+      },
+      "VeiculoConsultaResponse": {
+        "type": "object",
+        "description": "Página de veículos.",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Veiculo"
+            },
+            "description": "Registros da página."
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginacaoMetadata"
+          },
+          "success": {
+            "type": "boolean",
+            "description": "<code>true</code> quando a consulta foi aceita.",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Sucesso."
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -183,6 +1632,20 @@
   "security": [
     {
       "Bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Abastecimentos",
+      "description": "Consulta dos abastecimentos da frota (somente leitura). Período obrigatório de até 30 dias e até 100 registros por página."
+    },
+    {
+      "name": "Manutenções",
+      "description": "Consulta das manutenções da frota, já com as peças e serviços (somente leitura). Período obrigatório de até 30 dias e até 100 registros por página."
+    },
+    {
+      "name": "Veículos",
+      "description": "Lista dos veículos da empresa (placa, tipo e capacidades), para relacionar com abastecimentos e manutenções."
     }
   ]
 }
